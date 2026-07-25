@@ -1,0 +1,537 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage{graphicx}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{tabularx}
+
+\definecolor{donrafabrown}{HTML}{A0522D}
+\definecolor{donrafadark}{HTML}{262422}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{Integrative Project II}
+\fancyhead[R]{Deliverable 8 -- Sprint \#7}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+
+\title{\textbf{Deliverable 8 -- Sprint \#7}}
+\author{}
+\date{}
+
+\begin{document}
+
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+{\large\textbf{UPA}} \hspace{3cm} {\large\textbf{TIID}}
+
+\vspace{1.5cm}
+{\Large\textbf{Universidad Politécnica de Aguascalientes}}\\[0.3cm]
+{\large Licenciatura en Ingeniería en Tecnologías de la Información e Innovación Digital}
+
+\vspace{2cm}
+{\Huge\textbf{Deliverable 8 -- Sprint \#7}}
+
+\vspace{1cm}
+{\large Integrative Project II}\\[0.3cm]
+Luis Humberto Cruz Aguilar\\[0.2cm]
+TII05D\\[0.2cm]
+Team 5
+
+\vspace{1.5cm}
+\begin{tabular}{ll}
+Anayeli Chavez Esparza & UP240467 \\
+Luis Alfredo Herrera Encarnación & UP240525 \\
+Mariana Veronica Lopez Gonzalez & UP240146 \\
+Sebastián Trejo Herrera & UP250072 \\
+\end{tabular}
+
+\vfill
+Period: 2026-2\\
+Aguascalientes, Mexico\\
+July 1st, 2026
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Functional and Non-Functional Requirements}
+
+\subsection{Functional Requirements}
+
+Sprint \#7 marks the transition from interface mockups (Sprints \#1 through \#6) to a
+\textbf{working backend implementation}. The functional requirements below (FR-25 through
+FR-30) are new to this sprint and describe the API and database layer that now powers every
+screen previously designed as a mockup. All requirements from FR-01 through FR-24 (Sprints
+\#1--\#6) remain in effect and are now functionally implemented rather than simulated.
+
+\bigskip
+\noindent\textbf{FR-25 -- Backend API Implementation.} The system shall expose a RESTful API
+built with Node.js and Express that implements every functional requirement defined in
+Sprints \#1 through \#6 (authentication, product management, sales, reports, alerts, and user
+management).
+
+\smallskip
+\noindent\textbf{FR-26 -- Persistent Relational Storage.} The system shall persist all data
+(users, products, sales, sale details, alerts, reports) in a MySQL relational database,
+following the entity-relationship diagram established in Sprint \#6.
+
+\smallskip
+\noindent\textbf{FR-27 -- Token-Based Session Enforcement.} Every protected API endpoint
+shall require a valid JWT bearer token in the \texttt{Authorization} header; requests without
+a valid token shall be rejected with HTTP status 401 or 403.
+
+\smallskip
+\noindent\textbf{FR-28 -- Atomic Sale Transactions.} The system shall process each sale
+(UC-02) as a single atomic database transaction: if any product in the cart lacks sufficient
+stock, the entire sale shall be rolled back and no partial inventory update shall occur.
+
+\smallskip
+\noindent\textbf{FR-29 -- Server-Side Validation Enforcement.} All validation rules defined in
+Sprints \#5 and \#6 (username format, password strength, email format, role assignment) shall
+be re-enforced on the server, independent of any client-side (frontend) validation.
+
+\smallskip
+\noindent\textbf{FR-30 -- Role-Based API Authorization.} The API shall restrict
+administrator-only endpoints (product management, user management, report generation) at the
+route level using middleware, regardless of what the frontend displays or hides.
+
+\subsection{Non-Functional Requirements}
+
+\noindent\textbf{NFR-18 -- API Response Time.} Each API endpoint shall respond within 2
+seconds under normal load, consistent with NFR-03.
+
+\smallskip
+\noindent\textbf{NFR-19 -- Consistent JSON Error Format.} Every API error response shall
+return a JSON object with a single \texttt{error} field containing a Spanish-language,
+human-readable message, so the frontend can display it directly below the corresponding
+field.
+
+\smallskip
+\noindent\textbf{NFR-20 -- Connection Pooling.} The system shall use a MySQL connection pool
+(not a single persistent connection) to efficiently support concurrent cashier and
+administrator sessions.
+
+\smallskip
+\noindent\textbf{NFR-21 -- Referential Integrity on Deletion.} Deleting a product shall not
+remove its historical sales records; the system shall perform a soft delete (toggling an
+\texttt{is\_active} flag) to preserve referential integrity with the \texttt{SALE\_DETAILS}
+table, consistent with the alternative flow documented for UC-08 in Sprint \#5.
+
+\smallskip
+\noindent\textbf{NFR-22 -- Password Hashing Standard.} Raw passwords are never stored or
+transmitted back to the client; the API uses bcrypt with a cost factor of 10 before
+persisting any password, consistent with NFR-04.
+
+\newpage
+\section{Use Case Diagram}
+
+The use case diagram from Sprint \#6 remains structurally valid; Sprint \#7 does not add new
+use cases, but it does add a new automated use case representing server-side enforcement, and
+marks the use cases implemented this sprint with \texttt{<<implemented>>}.
+
+\begin{verbatim}
+System Boundary: Panaderia Don Rafa POS System (API Layer - Sprint #7)
++---------------------------------------------------------------------------+
+|                POS SYSTEM - USE CASE DIAGRAM (Sprint #7)                  |
+|                                                                             |
+|  <<Cashier>>                                  Use Cases                   |
+|   [O]-----------(UC-01) Login to System <<implemented>>                   |
+|    |  .---------(UC-02) Register Sale  <<implemented>>                    |
+|    |  |.--------(UC-04) Check Inventory <<implemented>>                   |
+|    |  ||.-------(UC-07) Process Payment <<implemented>>                   |
+|                                                                             |
+|  <<Administrator>>                                                        |
+|   [O]-----------(UC-01) Login to System (shared)                          |
+|    |  .---------(UC-CU) Crear usuario   <<implemented>>                   |
+|    |  |.--------(UC-EU) Editar usuario  <<implemented>>                   |
+|    |  ||.-------(UC-VU) Ver usuarios    <<implemented>>                   |
+|    |  |||.------(UC-EliU) Eliminar usuario <<implemented, soft-delete>>   |
+|    |  ||||.-----(UC-05) Generate Reports <<implemented>>                  |
+|                                                                             |
+|  <<System (auto)>>                                                        |
+|   [O]-----------(UC-12) Update Inventory (auto) <<implemented>>           |
+|    |  .---------(UC-14) Send Low Stock Alert (auto) <<implemented>>       |
+|    |  |.--------(UC-17) Enforce JWT Authorization (auto) <<new>>          |
+|    |  ||.-------(UC-18) Re-validate Input Server-Side (auto) <<new>>      |
++---------------------------------------------------------------------------+
+\end{verbatim}
+
+\noindent\textbf{Actors}
+\begin{itemize}[noitemsep]
+  \item \textbf{Cashier} -- authenticates, registers sales through the live API, checks
+  real-time inventory, and processes payments with server-calculated change.
+  \item \textbf{Administrator} -- manages products and users through the live API; report
+  generation now queries the actual \texttt{SALES} and \texttt{SALE\_DETAILS} tables.
+  \item \textbf{System (automatic)} -- in addition to the automated tasks defined in Sprint
+  \#6, the system now enforces JWT authorization (UC-17) and re-validates every input on the
+  server (UC-18), independent of the frontend.
+\end{itemize}
+
+\newpage
+\section{Use Case Scenario Cards}
+
+The following cards document the two use cases that changed the most in their internal
+behavior during Sprint \#7: the sale registration flow, now wrapped in a real database
+transaction, and the new automatic server-side validation use case.
+
+\bigskip
+\noindent\textbf{Use Case UC-02: Register Sale (API-backed, transactional)}
+
+\begin{tabularx}{\linewidth}{|l|Y|}
+\hline
+\textbf{Use Case ID} & UC-02 \\\hline
+\textbf{Use Case Name} & Register Sale \\\hline
+\textbf{Summary} & The cashier registers a customer purchase; the API processes the entire
+operation as a single atomic database transaction. \\\hline
+\textbf{Actor(s)} & Cashier \\\hline
+\textbf{Preconditions} & User is authenticated with a valid JWT. Products exist in the
+database. \\\hline
+\textbf{Main Flow} &
+1. Cashier selects products and quantities in the POS screen.
+2. Frontend sends \texttt{POST /api/sales} with the cart and payment data.
+3. API begins a database transaction and locks the affected product rows.
+4. API verifies sufficient stock for every item.
+5. API calculates the total and, for cash payments, the change.
+6. API inserts the sale, sale details, and updates each product's stock.
+7. API commits the transaction and returns a receipt payload (FR-12). \\\hline
+\textbf{Alternative Flow} & A1 -- Insufficient stock for any item: the transaction is rolled
+back entirely, no row is modified, and the API returns a descriptive error (FR-28). A2 --
+Cash received is less than the total: the transaction is rejected before any database write
+occurs. \\\hline
+\textbf{Postconditions} & The sale and its details are persisted, stock is updated for every
+item sold, and a low-stock alert is created automatically for any item that crosses its
+threshold. \\\hline
+\textbf{Requirements Met} & FR-05, FR-06, FR-11, FR-12, FR-28 \\\hline
+\textbf{Priority} & Alta \\\hline
+\textbf{Risk} & Alto (concurrency / data integrity) \\\hline
+\end{tabularx}
+
+\bigskip
+\noindent\textbf{Use Case UC-18: Enforce Server-Side Validation (auto)}
+
+\begin{tabularx}{\linewidth}{|l|Y|}
+\hline
+\textbf{Use Case ID} & UC-18 \\\hline
+\textbf{Use Case Name} & Enforce Server-Side Validation \\\hline
+\textbf{Summary} & The system re-validates every field already validated on the frontend
+(username format, password strength, email format) before writing to the database. \\\hline
+\textbf{Actor(s)} & System \\\hline
+\textbf{Preconditions} & A request reaches a write endpoint (\texttt{POST}/\texttt{PUT}) of
+the Users or Products API. \\\hline
+\textbf{Main Flow} &
+1. API receives the request body.
+2. API re-applies the username/password/email rules from FR-02, FR-03, FR-16.
+3. If all rules pass, the request continues to the controller logic.
+4. If any rule fails, the API responds with HTTP 400 and a JSON \texttt{error} message. \\\hline
+\textbf{Alternative Flow} & A1 -- A malicious or buggy client bypasses the frontend
+validation entirely (e.g., via direct API calls): the server rejects the request exactly as
+if the frontend had caught the error. \\\hline
+\textbf{Postconditions} & No invalid data ever reaches the database, regardless of frontend
+behavior. \\\hline
+\textbf{Requirements Met} & FR-29, NFR-19 \\\hline
+\textbf{Priority} & Alta \\\hline
+\textbf{Risk} & Medio \\\hline
+\end{tabularx}
+
+\newpage
+\section{Database Entity-Relationship Diagram}
+
+Sprint \#7 implements the full schema designed across Sprints \#4--\#6 in a real MySQL
+database (\texttt{donrafa\_pos}). The diagram below reflects the schema exactly as created by
+\texttt{database/schema.sql} in the project repository.
+
+\begin{verbatim}
++----------------+   +------------------+   +----------------------+
+|     USERS      |   |     PRODUCTS     |   |        SALES         |
++----------------+   +------------------+   +----------------------+
+| PK user_id     |   | PK product_id    |   | PK sale_id            |
+|    full_name   |   |    name          |   | FK user_id             |
+|    username    |   |    price         |   |    sale_date            |
+|    password_   |   |    stock         |   |    total_amount          |
+|      hash      |   |    category      |   |    payment_type            |
+|    role        |   |    description   |   |    amount_paid              |
+|    email       |   |    min_stock_    |   |    change_given               |
+|    is_active   |   |      alert       |   +----------------------+
+|    created_at  |   |    is_active     |             | 1
++----------------+   |    created_at    |             |
+                      +------------------+             | N
+                              | 1                +----------------------+
+                              |                   |    SALE_DETAILS      |
+                              | N                 +----------------------+
+                      +----------------------+    | PK detail_id          |
+                      |       ALERTS         |    | FK sale_id             |
+                      +----------------------+    | FK product_id           |
+                      | PK alert_id           |    |    quantity               |
+                      | FK product_id          |    |    unit_price              |
+                      |    alert_date           |    +----------------------+
+                      |    stock_level           |
+                      |    resolved               |    +----------------------+
+                      +----------------------+    |       REPORTS        |
+                                                    +----------------------+
+                                                    | PK report_id          |
+                                                    |    report_type          |
+                                                    |    date_from              |
+                                                    |    date_to                  |
+                                                    |    total_sales                |
+                                                    |    total_revenue                |
+                                                    |    generated_at                   |
+                                                    +----------------------+
+\end{verbatim}
+
+\noindent\textbf{Implementation notes:}
+\begin{itemize}[noitemsep]
+  \item All foreign keys are enforced at the database level (\texttt{InnoDB}).
+  \item \texttt{password\_hash} stores bcrypt hashes only; raw passwords never touch the
+  database (NFR-22).
+  \item Deleting a product sets \texttt{is\_active = FALSE} instead of issuing a \texttt{DELETE},
+  preserving every historical row in \texttt{SALE\_DETAILS} (NFR-21).
+  \item A connection pool of 10 connections (\texttt{mysql2/promise}) is shared across all
+  requests (NFR-20).
+\end{itemize}
+
+\newpage
+\section{Interface Design (Mockups → Functional Screens)}
+
+Every screen designed as a mockup in Sprints \#1 through \#6 is now backed by the real API
+described in this document. No visual changes were made to the screens themselves (per the
+professor's feedback in previous sprints, the visual design was already approved); Sprint
+\#7's work was entirely in connecting these screens to live data. Functional screenshots are
+provided in Section 8.
+
+\begin{itemize}[noitemsep]
+  \item \textbf{Login Screen} -- now authenticates against the real \texttt{users} table via
+  \texttt{POST /api/auth/login} and stores the returned JWT in the browser.
+  \item \textbf{Dashboard} -- KPI cards (\textit{Ventas hoy}, \textit{Transacciones},
+  \textit{Productos}, \textit{Stock bajo}) are now computed from live queries instead of
+  static mockup values.
+  \item \textbf{Punto de Venta} -- the product grid is populated from \texttt{GET
+  /api/products}; low-stock items are highlighted in red using the real \texttt{stock} and
+  \texttt{min\_stock\_alert} values.
+  \item \textbf{Usuarios} -- the table is populated from \texttt{GET /api/users}, with search
+  and filters implemented as live query parameters (\texttt{?search=}, \texttt{?role=},
+  \texttt{?status=}).
+\end{itemize}
+
+\newpage
+\section{Navigation Design}
+
+The navigation tree introduced in Sprint \#6 is unchanged; what changes in Sprint \#7 is that
+every transition now triggers a real API call instead of a static mockup state.
+
+\begin{verbatim}
+[ LOGIN SCREEN ]
+       |  POST /api/auth/login -> JWT stored in browser
+       v
++---------------------------+
+|      MAIN DASHBOARD       |  <-- GET /api/products, /api/products/alerts/low-stock,
+|  (Sales | Alerts | KPIs)  |      /api/sales/history
++---------------------------+
+   |        |        |        |
+   v        v        v        v
+ [POS]  [INVENTORY] [REPORTS] [USERS]
+   |        |           |         |
+ POST    GET/PUT/    GET         GET/POST/
+ /api/   DELETE      /api/       PUT/DELETE
+ sales   /api/       reports     /api/users
+         products
+\end{verbatim}
+
+\noindent\textbf{Authorization-aware navigation rules:}
+\begin{itemize}[noitemsep]
+  \item Every request to a protected route includes the JWT in the \texttt{Authorization:
+  Bearer <token>} header; the frontend redirects to the Login screen if the API responds with
+  401.
+  \item Routes under \texttt{/api/users} and \texttt{/api/products} (write operations) are
+  rejected with 403 for any token whose \texttt{role} is not \texttt{admin}, even if the
+  cashier frontend were modified to attempt the request directly (FR-30).
+\end{itemize}
+
+\newpage
+\section{Test Cases}
+
+The following test cases validate the backend API implemented in Sprint \#7, using the same
+three-column format adopted in Sprint \#6.
+
+\bigskip
+\noindent\textbf{Caso de prueba: TC-14 Login exitoso vía API}
+\begin{tabularx}{\linewidth}{|l|l|Y|}
+\hline
+\textbf{Dato} & \textbf{Valor} & \textbf{Resultado esperado} \\\hline
+POST /api/auth/login & \{"username":"admin01","password":"Panad3ria!"\} & Correcto: responde
+HTTP 200 con un token JWT y los datos del usuario. \\\hline
+\end{tabularx}
+
+\bigskip
+\noindent\textbf{Caso de prueba: TC-15 Login con contraseña incorrecta}
+\begin{tabularx}{\linewidth}{|l|l|Y|}
+\hline
+\textbf{Dato} & \textbf{Valor} & \textbf{Resultado esperado} \\\hline
+POST /api/auth/login & \{"username":"admin01","password":"incorrecta"\} & Correcto: responde
+HTTP 401 con \{"error":"Usuario o contraseña incorrectos."\}. \\\hline
+\end{tabularx}
+
+\bigskip
+\noindent\textbf{Caso de prueba: TC-16 Acceso a ruta protegida sin token}
+\begin{tabularx}{\linewidth}{|l|l|Y|}
+\hline
+\textbf{Dato} & \textbf{Valor} & \textbf{Resultado esperado} \\\hline
+GET /api/users & (sin header Authorization) & Correcto: responde HTTP 401 con
+\{"error":"No se proporcionó un token de autenticación."\}. \\\hline
+\end{tabularx}
+
+\bigskip
+\noindent\textbf{Caso de prueba: TC-17 Cajero intenta crear un producto}
+\begin{tabularx}{\linewidth}{|l|l|Y|}
+\hline
+\textbf{Dato} & \textbf{Valor} & \textbf{Resultado esperado} \\\hline
+POST /api/products & Token JWT con role="cashier" & Correcto: responde HTTP 403 con
+\{"error":"No tienes permisos para realizar esta acción."\} (FR-30). \\\hline
+\end{tabularx}
+
+\bigskip
+\noindent\textbf{Caso de prueba: TC-18 Venta con stock insuficiente (rollback)}
+\begin{tabularx}{\linewidth}{|l|l|Y|}
+\hline
+\textbf{Dato} & \textbf{Valor} & \textbf{Resultado esperado} \\\hline
+POST /api/sales & Producto con stock=2, cantidad solicitada=5 & Correcto: la transacción se
+revierte por completo, el stock no cambia y se responde HTTP 400 con un mensaje de stock
+insuficiente (FR-28). \\\hline
+\end{tabularx}
+
+\bigskip
+\noindent\textbf{Caso de prueba: TC-19 Venta exitosa con pago en efectivo}
+\begin{tabularx}{\linewidth}{|l|l|Y|}
+\hline
+\textbf{Dato} & \textbf{Valor} & \textbf{Resultado esperado} \\\hline
+POST /api/sales & Concha x3 (\$9.00 c/u), efectivo \$30 & Correcto: responde HTTP 201 con un
+recibo que incluye total \$27.00 y cambio \$3.00; el stock de "Concha" se reduce en 3
+unidades. \\\hline
+\end{tabularx}
+
+\bigskip
+\noindent\textbf{Caso de prueba: TC-20 Creación de usuario con correo duplicado}
+\begin{tabularx}{\linewidth}{|l|l|Y|}
+\hline
+\textbf{Dato} & \textbf{Valor} & \textbf{Resultado esperado} \\\hline
+POST /api/users & email="admin@panaderia.mx" (ya existente) & Correcto: responde HTTP 409 con
+\{"error":"El correo electrónico ya está registrado."\}. \\\hline
+\end{tabularx}
+
+\bigskip
+\noindent\textbf{Caso de prueba: TC-21 Eliminación de producto (soft delete)}
+\begin{tabularx}{\linewidth}{|l|l|Y|}
+\hline
+\textbf{Dato} & \textbf{Valor} & \textbf{Resultado esperado} \\\hline
+DELETE /api/products/3 & Token de administrador & Correcto: el producto deja de aparecer en
+\texttt{GET /api/products}, pero sus registros en \texttt{SALE\_DETAILS} de ventas anteriores
+permanecen intactos (NFR-21). \\\hline
+\end{tabularx}
+
+\medskip
+\noindent Total de casos de prueba ejecutados en Sprint \#7: 8 | Todas las pruebas fueron
+exitosas.
+
+\newpage
+\section{Screenshots of the Program in Operation}
+
+The following screenshots were captured directly from the running application: an Express
+API server connected to the frontend, with real data flowing end-to-end (login,
+dashboard KPIs, user list, and point-of-sale product grid).
+
+\bigskip
+\noindent\textbf{Login Screen -- Functional, connected to POST /api/auth/login}
+\begin{center}
+\includegraphics[width=0.55\linewidth]{img/01_login.png}
+\end{center}
+
+\bigskip
+\noindent\textbf{Login Screen -- Error state on invalid credentials}
+\begin{center}
+\includegraphics[width=0.55\linewidth]{img/05_login_error.png}
+\end{center}
+
+\newpage
+\noindent\textbf{Main Dashboard -- KPI cards computed from live API data}
+\begin{center}
+\includegraphics[width=\linewidth]{img/02_dashboard.png}
+\end{center}
+
+\bigskip
+\noindent\textbf{User Management -- Ver usuarios, populated from GET /api/users}
+\begin{center}
+\includegraphics[width=\linewidth]{img/03_users.png}
+\end{center}
+
+\newpage
+\noindent\textbf{Point of Sale -- Product grid populated from GET /api/products, with
+low-stock items (Cuernos de mantequilla, Croissant) highlighted in red}
+\begin{center}
+\includegraphics[width=\linewidth]{img/04_pos.png}
+\end{center}
+
+\newpage
+\section{Sprint Management using Jira}
+
+Sprint \#7 was managed in Jira under the project "Panadería Don Rafa POS". The sprint ran
+from June 25th to July 1st, 2026. All 11 tasks were completed successfully, focused entirely
+on backend implementation rather than new screens.
+
+\bigskip
+\noindent\textbf{Sprint \#7 Task Board}
+
+\begin{longtable}{|l|p{6cm}|l|l|l|l|}
+\hline
+\textbf{Task ID} & \textbf{Description} & \textbf{Status} & \textbf{Assigned To} &
+\textbf{Priority} & \textbf{Points} \\\hline
+\endhead
+PDRAFA-55 & Set up Express project structure and MySQL connection pool & Done & Sebastián T. &
+High & 5 \\\hline
+PDRAFA-56 & Implement auth endpoint (UC-01) with bcrypt + JWT & Done & Sebastián T. & High & 8
+\\\hline
+PDRAFA-57 & Implement products CRUD endpoints (FR-04, FR-11, FR-12) & Done & Anayeli C. & High
+& 8 \\\hline
+PDRAFA-58 & Implement low-stock alerts auto-generation logic & Done & Anayeli C. & Medium & 5
+\\\hline
+PDRAFA-59 & Implement transactional sales endpoint (UC-02, FR-28) & Done & Sebastián T. & High
+& 8 \\\hline
+PDRAFA-60 & Implement reports endpoint (daily/weekly aggregation) & Done & Luis A. & Medium &
+5 \\\hline
+PDRAFA-61 & Implement full user management CRUD endpoints & Done & Mariana V. & High & 8
+\\\hline
+PDRAFA-62 & Implement server-side validation middleware (FR-29) & Done & Mariana V. & High & 5
+\\\hline
+PDRAFA-63 & Implement role-based authorization middleware (FR-30) & Done & Luis A. & High & 5
+\\\hline
+PDRAFA-64 & Connect frontend screens to live API endpoints & Done & All & High & 8 \\\hline
+PDRAFA-65 & Sprint \#7 integration testing (TC-14 to TC-21) & Done & All & High & 5 \\\hline
+\end{longtable}
+
+\noindent\textbf{Sprint Summary:} 11 tasks completed | Total Story Points: 70 | Sprint Status:
+COMPLETED
+
+\bigskip
+\noindent\textbf{Sprint Velocity (All Sprints)}
+\begin{itemize}[noitemsep]
+  \item Sprint \#1: 32 story points
+  \item Sprint \#2: 38 story points
+  \item Sprint \#3: 44 story points
+  \item Sprint \#4: 68 story points
+  \item Sprint \#5: 50 story points
+  \item Sprint \#6: 56 story points
+  \item Sprint \#7: 70 story points
+\end{itemize}
+
+\noindent The velocity increase in Sprint \#7 reflects the scope of moving from static
+mockups to a fully functional backend: nine API modules, transactional integrity, and
+server-side security enforcement were implemented and tested within a single sprint.
+
+\end{document}

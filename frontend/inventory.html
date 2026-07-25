@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Don Rafa POS — Inventario</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div id="nav"></div>
+
+<div class="page">
+  <h2 class="page-title">📦 Inventario</h2>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="filter-bar">
+        <input id="searchInput" type="text" placeholder="Buscar producto..." oninput="loadProducts()" />
+        <select id="catFilter" onchange="loadProducts()">
+          <option value="">Todas las categorías</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" id="btnAddProduct" onclick="openModal()" style="display:none">+ Agregar producto</button>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th><th>Nombre</th><th>Categoría</th>
+          <th class="text-right">Precio</th><th class="text-right">Stock</th>
+          <th>Alerta mín.</th><th>Estado</th><th id="actionsHeader"></th>
+        </tr>
+      </thead>
+      <tbody id="productsTable">
+        <tr><td colspan="8" class="empty">Cargando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Product modal (add/edit) -->
+<div id="productModal" class="modal-overlay hidden">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title" id="modalTitle">Agregar producto</div>
+    <form id="productForm" onsubmit="saveProduct(event)">
+      <input type="hidden" id="productId" />
+      <div class="form-group">
+        <label>Nombre *</label>
+        <input id="pName" type="text" required placeholder="Ej: Concha" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
+        <div class="form-group">
+          <label>Precio *</label>
+          <input id="pPrice" type="number" step="0.01" min="0.01" required placeholder="0.00" />
+        </div>
+        <div class="form-group">
+          <label>Stock *</label>
+          <input id="pStock" type="number" min="0" required placeholder="0" />
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
+        <div class="form-group">
+          <label>Categoría *</label>
+          <input id="pCategory" type="text" required placeholder="Ej: Pan Dulce" list="catList" />
+          <datalist id="catList"></datalist>
+        </div>
+        <div class="form-group">
+          <label>Stock mínimo alerta</label>
+          <input id="pMinStock" type="number" min="0" value="5" placeholder="5" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Descripción</label>
+        <input id="pDescription" type="text" placeholder="Opcional" />
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="saveBtn">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Confirm delete modal -->
+<div id="deleteModal" class="modal-overlay hidden">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-title">⚠️ Eliminar producto</div>
+    <p>¿Seguro que deseas eliminar <strong id="deleteName"></strong>? Esta acción no se puede deshacer.</p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeDeleteModal()">Cancelar</button>
+      <button class="btn btn-danger" onclick="confirmDelete()" id="confirmDeleteBtn">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+requireAuth();
+document.getElementById('nav').innerHTML = renderNav('inventory.html');
+
+const isAdmin = getUser()?.role === 'admin';
+if (isAdmin) {
+  document.getElementById('btnAddProduct').style.display = 'inline-flex';
+  document.getElementById('actionsHeader').textContent = 'Acciones';
+}
+
+let deleteTargetId = null;
+
+async function loadProducts() {
+  const search = document.getElementById('searchInput').value;
+  const category = document.getElementById('catFilter').value;
+  const params = new URLSearchParams();
+  if (search) params.set('search', search);
+  if (category) params.set('category', category);
+
+  try {
+    const products = await apiFetch('/products?' + params.toString());
+
+    // Populate category filter
+    const cats = [...new Set(products.map(p => p.category))].sort();
+    const sel = document.getElementById('catFilter');
+    const current = sel.value;
+    sel.innerHTML = '<option value="">Todas las categorías</option>';
+    cats.forEach(c => {
+      const o = document.createElement('option');
+      o.value = c; o.textContent = c;
+      if (c === current) o.selected = true;
+      sel.appendChild(o);
+    });
+
+    // Datalist for modal
+    const dl = document.getElementById('catList');
+    dl.innerHTML = cats.map(c => `<option value="${c}">`).join('');
+
+    const tbody = document.getElementById('productsTable');
+    if (products.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8"><div class="empty"><div class="empty-icon">📦</div>Sin productos registrados</div></td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = products.map(p => {
+      const isLow = p.stock <= p.min_stock_alert;
+      return `
+        <tr class="${isLow ? 'low-stock' : ''}">
+          <td>${p.product_id}</td>
+          <td><strong>${p.name}</strong>${p.description ? `<br><small class="text-muted">${p.description}</small>` : ''}</td>
+          <td>${p.category}</td>
+          <td class="text-right">$${parseFloat(p.price).toFixed(2)}</td>
+          <td class="text-right">
+            <span class="badge ${p.stock === 0 ? 'badge-danger' : isLow ? 'badge-warning' : 'badge-success'}">${p.stock}</span>
+          </td>
+          <td>${p.min_stock_alert}</td>
+          <td><span class="badge ${p.is_active ? 'badge-success' : 'badge-danger'}">${p.is_active ? 'Activo' : 'Inactivo'}</span></td>
+          <td>
+            ${isAdmin ? `
+              <div style="display:flex;gap:.4rem">
+                <button class="btn btn-sm btn-info" onclick='openModal(${JSON.stringify(p)})'>✏️ Editar</button>
+                <button class="btn btn-sm btn-danger" onclick="openDeleteModal(${p.product_id}, '${p.name.replace(/'/g, "\\'")}')">🗑</button>
+              </div>` : ''}
+          </td>
+        </tr>`;
+    }).join('');
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function openModal(product = null) {
+  document.getElementById('productForm').reset();
+  if (product) {
+    document.getElementById('modalTitle').textContent = 'Editar producto';
+    document.getElementById('productId').value = product.product_id;
+    document.getElementById('pName').value = product.name;
+    document.getElementById('pPrice').value = product.price;
+    document.getElementById('pStock').value = product.stock;
+    document.getElementById('pCategory').value = product.category;
+    document.getElementById('pMinStock').value = product.min_stock_alert;
+    document.getElementById('pDescription').value = product.description || '';
+  } else {
+    document.getElementById('modalTitle').textContent = 'Agregar producto';
+    document.getElementById('productId').value = '';
+    document.getElementById('pMinStock').value = 5;
+  }
+  document.getElementById('productModal').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('productModal').classList.add('hidden');
+}
+
+async function saveProduct(e) {
+  e.preventDefault();
+  const id = document.getElementById('productId').value;
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true; btn.textContent = 'Guardando...';
+
+  const body = {
+    name: document.getElementById('pName').value.trim(),
+    price: parseFloat(document.getElementById('pPrice').value),
+    stock: parseInt(document.getElementById('pStock').value),
+    category: document.getElementById('pCategory').value.trim(),
+    min_stock_alert: parseInt(document.getElementById('pMinStock').value) || 5,
+    description: document.getElementById('pDescription').value.trim() || null,
+  };
+
+  try {
+    if (id) {
+      await apiFetch(`/products/${id}`, { method: 'PUT', body: JSON.stringify(body) });
+      showToast('Producto actualizado.');
+    } else {
+      await apiFetch('/products', { method: 'POST', body: JSON.stringify(body) });
+      showToast('Producto registrado.');
+    }
+    closeModal();
+    loadProducts();
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Guardar';
+  }
+}
+
+function openDeleteModal(id, name) {
+  deleteTargetId = id;
+  document.getElementById('deleteName').textContent = name;
+  document.getElementById('deleteModal').classList.remove('hidden');
+}
+
+function closeDeleteModal() {
+  deleteTargetId = null;
+  document.getElementById('deleteModal').classList.add('hidden');
+}
+
+async function confirmDelete() {
+  const btn = document.getElementById('confirmDeleteBtn');
+  btn.disabled = true; btn.textContent = 'Eliminando...';
+  try {
+    await apiFetch(`/products/${deleteTargetId}`, { method: 'DELETE' });
+    showToast('Producto eliminado.');
+    closeDeleteModal();
+    loadProducts();
+  } catch (e) {
+    showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Eliminar';
+  }
+}
+
+loadProducts();
+</script>
+</body>
+</html>

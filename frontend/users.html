@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Don Rafa POS — Usuarios</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div id="nav"></div>
+
+<div class="page">
+  <h2 class="page-title">👥 Gestión de usuarios</h2>
+
+  <div class="card">
+    <div class="card-header">
+      <div class="filter-bar">
+        <input id="searchInput" type="text" placeholder="Buscar usuario..." oninput="loadUsers()" />
+        <select id="roleFilter" onchange="loadUsers()">
+          <option value="">Todos los roles</option>
+          <option value="admin">Admin</option>
+          <option value="cashier">Cajero</option>
+        </select>
+        <select id="statusFilter" onchange="loadUsers()">
+          <option value="">Todos los estados</option>
+          <option value="active">Activos</option>
+          <option value="inactive">Inactivos</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">+ Agregar usuario</button>
+    </div>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Nombre</th><th>Usuario</th><th>Email</th><th>Rol</th><th>Estado</th><th>Creado</th><th>Acciones</th></tr>
+      </thead>
+      <tbody id="usersTable">
+        <tr><td colspan="8" class="empty">Cargando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- User modal -->
+<div id="userModal" class="modal-overlay hidden">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-title" id="modalTitle">Agregar usuario</div>
+    <form id="userForm" onsubmit="saveUser(event)">
+      <input type="hidden" id="userId" />
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
+        <div class="form-group">
+          <label>Nombre completo *</label>
+          <input id="uFullName" type="text" required placeholder="Juan Pérez" />
+        </div>
+        <div class="form-group">
+          <label>Usuario *</label>
+          <input id="uUsername" type="text" required placeholder="4–20 caracteres" />
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Email *</label>
+        <input id="uEmail" type="email" required placeholder="correo@ejemplo.com" />
+      </div>
+      <div id="passwordFields">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
+          <div class="form-group">
+            <label>Contraseña *</label>
+            <div class="input-group">
+              <input id="uPassword" type="password" placeholder="Mín. 8 caracteres" oninput="checkPasswordRules()" />
+              <button type="button" class="input-toggle" onclick="togglePwd('uPassword')">👁</button>
+            </div>
+            <ul class="password-rules" id="pwdRules">
+              <li id="r-len"  class="fail">✗ Mínimo 8 caracteres</li>
+              <li id="r-up"   class="fail">✗ Al menos 1 mayúscula</li>
+              <li id="r-low"  class="fail">✗ Al menos 1 minúscula</li>
+              <li id="r-num"  class="fail">✗ Al menos 1 número</li>
+              <li id="r-spec" class="fail">✗ Al menos 1 carácter especial</li>
+            </ul>
+          </div>
+          <div class="form-group">
+            <label>Confirmar contraseña *</label>
+            <div class="input-group">
+              <input id="uPasswordConf" type="password" placeholder="Repite la contraseña" />
+              <button type="button" class="input-toggle" onclick="togglePwd('uPasswordConf')">👁</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
+        <div class="form-group">
+          <label>Rol *</label>
+          <select id="uRole" required>
+            <option value="cashier">Cajero</option>
+            <option value="admin">Administrador</option>
+          </select>
+        </div>
+        <div class="form-group" id="statusGroup" style="display:none">
+          <label>Estado</label>
+          <select id="uIsActive">
+            <option value="1">Activo</option>
+            <option value="0">Inactivo</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn btn-outline" onclick="closeModal()">Cancelar</button>
+        <button type="submit" class="btn btn-primary" id="saveBtn">Guardar</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Confirm delete modal -->
+<div id="deleteModal" class="modal-overlay hidden">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-title">⚠️ Eliminar usuario</div>
+    <p>¿Seguro que deseas eliminar a <strong id="deleteName"></strong>? Esta acción no se puede deshacer.</p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeDeleteModal()">Cancelar</button>
+      <button class="btn btn-danger" onclick="confirmDelete()" id="confirmDeleteBtn">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+requireAdmin();
+document.getElementById('nav').innerHTML = renderNav('users.html');
+
+let deleteTargetId = null;
+
+async function loadUsers() {
+  const search = document.getElementById('searchInput').value;
+  const role   = document.getElementById('roleFilter').value;
+  const status = document.getElementById('statusFilter').value;
+  const params = new URLSearchParams();
+  if (search) params.set('search', search);
+  if (role)   params.set('role', role);
+  if (status) params.set('status', status);
+
+  try {
+    const users = await apiFetch('/users?' + params.toString());
+    const tbody = document.getElementById('usersTable');
+    if (users.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8"><div class="empty"><div class="empty-icon">👥</div>Sin usuarios</div></td></tr>';
+      return;
+    }
+    const me = getUser();
+    tbody.innerHTML = users.map(u => `
+      <tr>
+        <td>${u.user_id}</td>
+        <td><strong>${u.full_name}</strong></td>
+        <td>${u.username}</td>
+        <td>${u.email}</td>
+        <td><span class="badge ${u.role === 'admin' ? 'badge-danger' : 'badge-info'}">${u.role === 'admin' ? 'Admin' : 'Cajero'}</span></td>
+        <td><span class="badge ${u.is_active ? 'badge-success' : 'badge-danger'}">${u.is_active ? 'Activo' : 'Inactivo'}</span></td>
+        <td>${new Date(u.created_at).toLocaleDateString('es-MX')}</td>
+        <td>
+          <div style="display:flex;gap:.4rem">
+            <button class="btn btn-sm btn-info" onclick='openModal(${JSON.stringify(u)})'>✏️ Editar</button>
+            ${u.user_id !== me?.user_id ? `<button class="btn btn-sm btn-danger" onclick="openDeleteModal(${u.user_id}, '${u.full_name.replace(/'/g,"\\'")}')">🗑</button>` : '<span class="text-muted" style="font-size:.75rem">Tú</span>'}
+          </div>
+        </td>
+      </tr>`).join('');
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function openModal(user = null) {
+  document.getElementById('userForm').reset();
+  document.getElementById('statusGroup').style.display = 'none';
+  document.getElementById('passwordFields').style.display = 'block';
+  resetPasswordRules();
+
+  if (user) {
+    document.getElementById('modalTitle').textContent = 'Editar usuario';
+    document.getElementById('userId').value = user.user_id;
+    document.getElementById('uFullName').value = user.full_name;
+    document.getElementById('uUsername').value = user.username;
+    document.getElementById('uEmail').value = user.email;
+    document.getElementById('uRole').value = user.role;
+    document.getElementById('uIsActive').value = user.is_active ? '1' : '0';
+    document.getElementById('statusGroup').style.display = 'block';
+    // Password not required on edit
+    document.getElementById('passwordFields').style.display = 'none';
+    document.getElementById('uUsername').disabled = true;
+  } else {
+    document.getElementById('modalTitle').textContent = 'Agregar usuario';
+    document.getElementById('userId').value = '';
+    document.getElementById('uUsername').disabled = false;
+  }
+  document.getElementById('userModal').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('userModal').classList.add('hidden');
+  document.getElementById('uUsername').disabled = false;
+}
+
+function togglePwd(id) {
+  const el = document.getElementById(id);
+  el.type = el.type === 'password' ? 'text' : 'password';
+}
+
+function checkPasswordRules() {
+  const p = document.getElementById('uPassword').value;
+  setRule('r-len',  p.length >= 8);
+  setRule('r-up',   /[A-Z]/.test(p));
+  setRule('r-low',  /[a-z]/.test(p));
+  setRule('r-num',  /[0-9]/.test(p));
+  setRule('r-spec', /[^A-Za-z0-9]/.test(p));
+}
+
+function setRule(id, ok) {
+  const el = document.getElementById(id);
+  el.className = ok ? 'ok' : 'fail';
+  el.textContent = (ok ? '✓ ' : '✗ ') + el.textContent.slice(2);
+}
+
+function resetPasswordRules() {
+  ['r-len','r-up','r-low','r-num','r-spec'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) { el.className = 'fail'; el.textContent = '✗ ' + el.textContent.slice(2); }
+  });
+}
+
+async function saveUser(e) {
+  e.preventDefault();
+  const id  = document.getElementById('userId').value;
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true; btn.textContent = 'Guardando...';
+
+  try {
+    if (id) {
+      // Edit
+      await apiFetch(`/users/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          full_name: document.getElementById('uFullName').value.trim(),
+          email:     document.getElementById('uEmail').value.trim(),
+          role:      document.getElementById('uRole').value,
+          is_active: document.getElementById('uIsActive').value === '1',
+        }),
+      });
+      showToast('Usuario actualizado.');
+    } else {
+      // Create
+      const pwd  = document.getElementById('uPassword').value;
+      const conf = document.getElementById('uPasswordConf').value;
+      if (pwd !== conf) { showToast('Las contraseñas no coinciden.', 'error'); return; }
+      await apiFetch('/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          full_name:             document.getElementById('uFullName').value.trim(),
+          username:              document.getElementById('uUsername').value.trim(),
+          email:                 document.getElementById('uEmail').value.trim(),
+          password:              pwd,
+          password_confirmation: conf,
+          role:                  document.getElementById('uRole').value,
+        }),
+      });
+      showToast('Usuario creado.');
+    }
+    closeModal();
+    loadUsers();
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Guardar';
+  }
+}
+
+function openDeleteModal(id, name) {
+  deleteTargetId = id;
+  document.getElementById('deleteName').textContent = name;
+  document.getElementById('deleteModal').classList.remove('hidden');
+}
+
+function closeDeleteModal() {
+  deleteTargetId = null;
+  document.getElementById('deleteModal').classList.add('hidden');
+}
+
+async function confirmDelete() {
+  const btn = document.getElementById('confirmDeleteBtn');
+  btn.disabled = true; btn.textContent = 'Eliminando...';
+  try {
+    await apiFetch(`/users/${deleteTargetId}`, { method: 'DELETE' });
+    showToast('Usuario eliminado.');
+    closeDeleteModal();
+    loadUsers();
+  } catch (e) {
+    showToast(e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Eliminar';
+  }
+}
+
+loadUsers();
+</script>
+</body>
+</html>

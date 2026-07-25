@@ -1,0 +1,13 @@
+\babel@toc {english}{}\relax 
+\contentsline {section}{\numberline {1}Functional and Non-Functional Requirements}{2}{section.1}%
+\contentsline {subsection}{\numberline {1.1}Functional Requirements}{2}{subsection.1.1}%
+\contentsline {subsection}{\numberline {1.2}Non-Functional Requirements}{5}{subsection.1.2}%
+\contentsline {section}{\numberline {2}Use Case Diagram}{7}{section.2}%
+\contentsline {section}{\numberline {3}Use Case Scenario Cards}{9}{section.3}%
+\contentsline {section}{\numberline {4}Database Entity-Relationship Diagram}{25}{section.4}%
+\contentsline {section}{\numberline {5}Interface Design (Mockups)}{27}{section.5}%
+\contentsline {section}{\numberline {6}Navigation Design}{34}{section.6}%
+\contentsline {section}{\numberline {7}Test Cases}{35}{section.7}%
+\contentsline {section}{\numberline {8}Screenshots of the Program in Operation}{51}{section.8}%
+\contentsline {section}{\numberline {9}Sprint Management using Jira}{57}{section.9}%
+\contentsline {section}{References}{59}{figure.caption.28}%

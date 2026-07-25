@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Don Rafa POS — Dashboard</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div id="nav"></div>
+
+<div class="page">
+  <h2 class="page-title">Dashboard</h2>
+
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card">
+      <span class="kpi-icon">💰</span>
+      <div class="kpi-label">Ventas hoy</div>
+      <div class="kpi-value" id="kpiRevenue">—</div>
+    </div>
+    <div class="kpi-card success">
+      <span class="kpi-icon">🧾</span>
+      <div class="kpi-label">Transacciones hoy</div>
+      <div class="kpi-value" id="kpiTx">—</div>
+    </div>
+    <div class="kpi-card info">
+      <span class="kpi-icon">📦</span>
+      <div class="kpi-label">Productos activos</div>
+      <div class="kpi-value" id="kpiProducts">—</div>
+    </div>
+    <div class="kpi-card warning">
+      <span class="kpi-icon">⚠️</span>
+      <div class="kpi-label">Alertas de bajo stock</div>
+      <div class="kpi-value" id="kpiAlerts">—</div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
+    <!-- Acceso rápido -->
+    <div class="card">
+      <div class="card-header"><span style="font-weight:700">Acceso rápido</span></div>
+      <div class="card-body" style="display:grid;grid-template-columns:1fr 1fr;gap:.75rem">
+        <a href="pos.html" class="btn btn-primary">🛒 Punto de Venta</a>
+        <a href="inventory.html" class="btn btn-info">📦 Inventario</a>
+        <a href="reports.html" class="btn btn-success" id="btnReports">📊 Reportes</a>
+        <a href="users.html" class="btn btn-outline" id="btnUsers">👥 Usuarios</a>
+      </div>
+    </div>
+
+    <!-- Alertas de bajo stock -->
+    <div class="card">
+      <div class="card-header"><span style="font-weight:700">⚠️ Bajo stock</span></div>
+      <div id="alertsList" style="max-height:220px;overflow-y:auto">
+        <div class="empty"><div class="empty-icon">✅</div>Sin alertas pendientes</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Últimas ventas -->
+  <div class="card">
+    <div class="card-header"><span style="font-weight:700">Últimas ventas</span></div>
+    <table>
+      <thead>
+        <tr><th>#</th><th>Fecha</th><th>Cajero</th><th>Pago</th><th class="text-right">Total</th></tr>
+      </thead>
+      <tbody id="salesTable">
+        <tr><td colspan="5" class="empty">Cargando...</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+requireAuth();
+document.getElementById('nav').innerHTML = renderNav('dashboard.html');
+
+const user = getUser();
+if (user && user.role !== 'admin') {
+  document.getElementById('btnReports').classList.add('hidden');
+  document.getElementById('btnUsers').classList.add('hidden');
+}
+
+async function loadDashboard() {
+  try {
+    const today = new Date().toISOString().split('T')[0];
+
+    const [products, alerts, sales, report] = await Promise.all([
+      apiFetch('/products'),
+      apiFetch('/products/alerts/low-stock'),
+      apiFetch('/sales/history'),
+      apiFetch(`/reports?type=daily&date_from=${today}T00:00:00&date_to=${today}T23:59:59`),
+    ]);
+
+    document.getElementById('kpiProducts').textContent = products.length;
+    document.getElementById('kpiAlerts').textContent = alerts.length;
+
+    document.getElementById('kpiRevenue').textContent =
+      '$' + parseFloat(report.total_revenue).toFixed(2);
+    document.getElementById('kpiTx').textContent = report.total_sales;
+
+    // Alerts list
+    const alertsEl = document.getElementById('alertsList');
+    if (alerts.length === 0) {
+      alertsEl.innerHTML = '<div class="empty"><div class="empty-icon">✅</div>Sin alertas pendientes</div>';
+    } else {
+      alertsEl.innerHTML = `<table><thead><tr><th>Producto</th><th>Stock</th><th></th></tr></thead><tbody>
+        ${alerts.slice(0, 8).map(a => `
+          <tr>
+            <td>${a.name}</td>
+            <td><span class="badge badge-danger">${a.stock_level}</span></td>
+            <td><button class="btn btn-sm btn-outline" onclick="resolveAlert(${a.alert_id}, this)">Resolver</button></td>
+          </tr>`).join('')}
+      </tbody></table>`;
+    }
+
+    // Sales table
+    const tbody = document.getElementById('salesTable');
+    if (sales.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty">Sin ventas registradas</td></tr>';
+    } else {
+      tbody.innerHTML = sales.slice(0, 10).map(s => `
+        <tr>
+          <td>#${s.sale_id}</td>
+          <td>${new Date(s.sale_date).toLocaleString('es-MX')}</td>
+          <td>${s.cashier}</td>
+          <td><span class="badge ${s.payment_type === 'cash' ? 'badge-success' : 'badge-info'}">${s.payment_type === 'cash' ? 'Efectivo' : 'Tarjeta'}</span></td>
+          <td class="text-right">$${parseFloat(s.total_amount).toFixed(2)}</td>
+        </tr>`).join('');
+    }
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+}
+
+async function resolveAlert(id, btn) {
+  try {
+    await apiFetch(`/products/alerts/${id}/resolve`, { method: 'PUT' });
+    btn.closest('tr').remove();
+    showToast('Alerta resuelta.');
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+loadDashboard();
+</script>
+</body>
+</html>

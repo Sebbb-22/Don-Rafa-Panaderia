@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Don Rafa POS — Reportes</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div id="nav"></div>
+
+<div class="page">
+  <h2 class="page-title">📊 Reportes</h2>
+
+  <div class="card" style="margin-bottom:1rem">
+    <div class="card-body">
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:.75rem;align-items:end">
+        <div class="form-group" style="margin:0">
+          <label>Tipo de reporte</label>
+          <select id="reportType">
+            <option value="daily">Diario</option>
+            <option value="weekly">Semanal</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Desde</label>
+          <input id="dateFrom" type="date" />
+        </div>
+        <div class="form-group" style="margin:0">
+          <label>Hasta</label>
+          <input id="dateTo" type="date" />
+        </div>
+        <button class="btn btn-primary" onclick="generateReport()">📊 Generar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="reportResults" class="hidden">
+    <div class="kpi-grid" style="margin-bottom:1rem">
+      <div class="kpi-card">
+        <span class="kpi-icon">🧾</span>
+        <div class="kpi-label">Total transacciones</div>
+        <div class="kpi-value" id="rTx">—</div>
+      </div>
+      <div class="kpi-card success">
+        <span class="kpi-icon">💰</span>
+        <div class="kpi-label">Ingresos totales</div>
+        <div class="kpi-value" id="rRevenue">—</div>
+      </div>
+      <div class="kpi-card info">
+        <span class="kpi-icon">📅</span>
+        <div class="kpi-label">Periodo</div>
+        <div class="kpi-value" id="rPeriod" style="font-size:1rem">—</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span style="font-weight:700">🏆 Top 5 productos más vendidos</span>
+        <button class="btn btn-sm btn-outline" onclick="exportCSV()">⬇ Exportar CSV</button>
+      </div>
+      <table>
+        <thead>
+          <tr><th>#</th><th>Producto</th><th class="text-right">Unidades vendidas</th><th class="text-right">Ingresos</th></tr>
+        </thead>
+        <tbody id="topTable">
+          <tr><td colspan="4" class="empty">Genera un reporte para ver resultados</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="emptyReport" class="empty" style="margin-top:3rem">
+    <div class="empty-icon">📊</div>
+    Selecciona un rango de fechas y genera el reporte
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+requireAdmin();
+document.getElementById('nav').innerHTML = renderNav('reports.html');
+
+// Default dates: today
+const today = new Date().toISOString().split('T')[0];
+document.getElementById('dateFrom').value = today;
+document.getElementById('dateTo').value = today;
+
+let lastReport = null;
+
+async function generateReport() {
+  const type = document.getElementById('reportType').value;
+  const from = document.getElementById('dateFrom').value;
+  const to   = document.getElementById('dateTo').value;
+
+  if (!from || !to) { showToast('Selecciona un rango de fechas.', 'error'); return; }
+  if (from > to)    { showToast('La fecha de inicio no puede ser mayor a la fecha fin.', 'error'); return; }
+
+  try {
+    const data = await apiFetch(`/reports?type=${type}&date_from=${from}T00:00:00&date_to=${to}T23:59:59`);
+    lastReport = { ...data, from, to };
+
+    document.getElementById('rTx').textContent = data.total_sales;
+    document.getElementById('rRevenue').textContent = '$' + parseFloat(data.total_revenue).toFixed(2);
+    document.getElementById('rPeriod').textContent = `${from} → ${to}`;
+
+    const tbody = document.getElementById('topTable');
+    if (!data.top_products || data.top_products.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="4"><div class="empty">Sin ventas en este periodo</div></td></tr>';
+    } else {
+      tbody.innerHTML = data.top_products.map((p, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${p.name}</td>
+          <td class="text-right"><span class="badge badge-info">${p.units_sold}</span></td>
+          <td class="text-right">$${parseFloat(p.revenue).toFixed(2)}</td>
+        </tr>`).join('');
+    }
+
+    document.getElementById('reportResults').classList.remove('hidden');
+    document.getElementById('emptyReport').classList.add('hidden');
+    showToast('Reporte generado.');
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+function exportCSV() {
+  if (!lastReport) return;
+  const rows = [['Posición', 'Producto', 'Unidades vendidas', 'Ingresos']];
+  (lastReport.top_products || []).forEach((p, i) => {
+    rows.push([i + 1, p.name, p.units_sold, parseFloat(p.revenue).toFixed(2)]);
+  });
+  rows.unshift([`Reporte ${lastReport.report_type} — ${lastReport.from} a ${lastReport.to}`]);
+  rows.unshift([`Total transacciones: ${lastReport.total_sales}`, `Ingresos: $${parseFloat(lastReport.total_revenue).toFixed(2)}`]);
+
+  const csv = rows.map(r => r.join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `reporte_${lastReport.report_type}_${lastReport.from}.csv`;
+  a.click();
+}
+</script>
+</body>
+</html>

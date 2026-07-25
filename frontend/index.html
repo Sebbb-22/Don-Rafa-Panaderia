@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Don Rafa POS — Iniciar sesión</title>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+<div class="login-bg">
+  <div class="login-card">
+    <div class="login-logo">
+      <div style="font-size:3rem">🥐</div>
+      <h1>Panadería Don Rafa</h1>
+      <p>Sistema de Punto de Venta</p>
+    </div>
+
+    <form id="loginForm">
+      <div class="form-group">
+        <label for="username">Usuario</label>
+        <input id="username" type="text" placeholder="Ingresa tu usuario" autocomplete="username" required />
+        <small id="usernameError" class="text-muted" style="color:var(--danger);display:none"></small>
+      </div>
+      <div class="form-group">
+        <label for="password">Contraseña</label>
+        <div class="input-group">
+          <input id="password" type="password" placeholder="Ingresa tu contraseña" autocomplete="current-password" required />
+          <button type="button" class="input-toggle" id="togglePwd">👁</button>
+        </div>
+        <small id="passwordError" class="text-muted" style="color:var(--danger);display:none"></small>
+      </div>
+      <div id="loginError" class="hidden" style="background:var(--brand-lt);color:var(--brand);padding:.75rem;border-radius:8px;margin-bottom:1rem;font-size:.9rem;"></div>
+      <button type="submit" class="btn btn-primary btn-block" id="loginBtn">Iniciar sesión</button>
+    </form>
+  </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+  // Redirect if already logged in
+  if (getToken()) window.location.href = 'dashboard.html';
+
+  document.getElementById('togglePwd').addEventListener('click', () => {
+    const p = document.getElementById('password');
+    p.type = p.type === 'password' ? 'text' : 'password';
+  });
+
+  document.getElementById('username').addEventListener('input', function () {
+    const err = document.getElementById('usernameError');
+    if (this.value.length > 0 && (this.value.length < 4 || this.value.length > 20)) {
+      err.textContent = 'El usuario debe tener entre 4 y 20 caracteres.';
+      err.style.display = 'block';
+    } else {
+      err.style.display = 'none';
+    }
+  });
+
+  document.getElementById('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('loginBtn');
+    const errBox = document.getElementById('loginError');
+    errBox.classList.add('hidden');
+    btn.disabled = true;
+    btn.textContent = 'Verificando...';
+
+    try {
+      const data = await apiFetch('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          username: document.getElementById('username').value.trim(),
+          password: document.getElementById('password').value,
+        }),
+      });
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('user', JSON.stringify(data.user));
+      window.location.href = 'dashboard.html';
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove('hidden');
+      btn.disabled = false;
+      btn.textContent = 'Iniciar sesión';
+    }
+  });
+</script>
+</body>
+</html>
