@@ -95,3 +95,27 @@ CREATE TABLE IF NOT EXISTS reports (
 INSERT INTO users (full_name, username, password_hash, role, email, is_active)
 VALUES ('Administrador Principal', 'admin01', '$2b$10$28xdubchZM6ma0OLEbyLNuAYzT2NY/4Ngk5y8WK.R3b.mt1Y10egC', 'admin', 'admin@panaderia.mx', TRUE)
 ON DUPLICATE KEY UPDATE username = username;
+
+-- ----------------------------------------------------------
+-- Seed data: 10 products (3 with low stock)
+-- ----------------------------------------------------------
+INSERT INTO products (name, price, stock, category, description, min_stock_alert) VALUES
+('Concha',            8.50,  120, 'Pan Dulce',    'Pan dulce con costra de azúcar',          10),
+('Cuerno de mantequilla', 7.00, 80, 'Pan Dulce', 'Cuerno hojaldrado con mantequilla',       10),
+('Bolillo',           3.50,  200, 'Pan Salado',   'Pan blanco de mesa',                      15),
+('Telera',            4.00,  150, 'Pan Salado',   'Pan para tortas y sandwiches',            15),
+('Croissant',        12.00,   3,  'Pan Dulce',    'Croissant de mantequilla importado',      10),
+('Pay de queso',     35.00,   2,  'Pasteles',     'Pay individual de queso con base de galleta', 5),
+('Dona glaseada',     9.00,  60,  'Pan Dulce',    'Dona con glaseado de azúcar',             10),
+('Baguette',         18.00,  40,  'Pan Salado',   'Baguette artesanal de masa madre',        8),
+('Muffin de arándano',14.00,  4,  'Pasteles',     'Muffin individual con arándanos frescos', 5),
+('Rebanada de pastel',22.00, 30,  'Pasteles',     'Rebanada de pastel del día',              5)
+ON DUPLICATE KEY UPDATE name = name;
+
+-- ----------------------------------------------------------
+-- Seed data: alerts for low-stock products (IDs 5, 6, 9)
+-- ----------------------------------------------------------
+INSERT INTO alerts (product_id, stock_level, resolved) VALUES
+(5, 3,  FALSE),
+(6, 2,  FALSE),
+(9, 4,  FALSE);

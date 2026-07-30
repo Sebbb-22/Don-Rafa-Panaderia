@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# Environment variables
+backend/.env
+
+# macOS
+.DS_Store
+**/.DS_Store
+
+# LaTeX auxiliary files
+deliverables/*.aux
+deliverables/*.log
+deliverables/*.out
+deliverables/*.toc
+
+# Temp folders
+ready/
+images/

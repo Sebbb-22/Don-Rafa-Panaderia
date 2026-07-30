@@ -177,7 +177,12 @@
       "Bash(pdflatex -interaction=nonstopmode -halt-on-error -jobname \"InformeTecnicoInicio_SebastianTrejo_AC19\" sem11_informe_calidad_actividad.tex)",
       "Bash(cd \"/Users/sebastiantrejo/Desktop/Estándares y Métricas para el Desarrollo de Software/U3\" && pdflatex -interaction=nonstopmode -halt-on-error -jobname \"InformeTecnicoInicio_SebastianTrejo_AC19\" sem11_informe_calidad_actividad.tex 2>&1 | tail -10 && rm -f InformeTecnicoInicio_SebastianTrejo_AC19.aux InformeTecnicoInicio_SebastianTrejo_AC19.log InformeTecnicoInicio_SebastianTrejo_AC19.out)",
       "Bash(cd \"/Users/sebastiantrejo/Desktop/Estándares y Métricas para el Desarrollo de Software/U3\" && rm -f RedaccionInformeCalidad_SebastianTrejo_AC21.aux RedaccionInformeCalidad_SebastianTrejo_AC21.log RedaccionInformeCalidad_SebastianTrejo_AC21.out && ls -la)",
-      "Bash(pdflatex -interaction=nonstopmode -halt-on-error -jobname \"Redaccion_SebastianTrejo_AC20\" sem11_s2_redaccion_actividad.tex)"
+      "Bash(pdflatex -interaction=nonstopmode -halt-on-error -jobname \"Redaccion_SebastianTrejo_AC20\" sem11_s2_redaccion_actividad.tex)",
+      "Read(//Users/sebastiantrejo/Desktop/**)",
+      "Read(//Users/sebastiantrejo/Desktop/donrafa-pos-backend/backend/**)",
+      "Bash(gh repo *)",
+      "Bash(gh api *)",
+      "WebFetch(domain:github.com)"
     ]
   }
 }
